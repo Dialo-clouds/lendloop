@@ -1,0 +1,340 @@
+{
+  "id": "lendloopNotify",
+  "name": "LendLoop: request notifications",
+  "nodes": [
+    {
+      "id": "dcc32773-2e25-54c3-a2a8-88c8665683d6",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -360
+      ],
+      "parameters": {
+        "content": "## Request notifications\nConvex posts here when a request is made or changes. The signature is checked against the raw bytes before anything else happens.\n\n**To send for real:** replace *Notify (mock)* with an Email, Slack or Discord node.",
+        "width": 440,
+        "height": 160
+      }
+    },
+    {
+      "id": "568c064a-c67b-570a-992b-55348d3a1dac",
+      "name": "Event from Convex",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "6f1d6f5e-3d0b-4a53-9d52-1f0c9d0f7a11"
+    },
+    {
+      "id": "33abd02c-2b0e-52ef-b2c9-4006f3233fac",
+      "name": "Compute signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "SHA256",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "abc08f0f-2250-51e4-87a5-81fa58590ad4",
+      "name": "Signed and recent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2c0e092d-d75e-5310-8d59-d10f16328562",
+              "leftValue": "={{ $json.expected }}",
+              "rightValue": "={{ $json.headers['x-lendloop-signature'] ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c9a14d8f-8253-5fd6-87d6-8df731bb6c4c",
+              "leftValue": "={{ Math.abs(Date.now() - Number($json.body.sentAt)) <= 300000 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d9d07af2-b36a-5cdb-a638-3838e438edc9",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"error\": \"Unauthorized\" }",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "0efd68d0-1cad-5278-8795-a2a96b6918db",
+      "name": "Notify (mock)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "message",
+              "name": "message",
+              "value": "={{ ({\n  request_created: `Hi ${$json.body.recipientName}, someone would like to borrow your ${$json.body.toolName} from ${$json.body.startDate} to ${$json.body.endDate}.`,\n  request_approved: `Hi ${$json.body.recipientName}, your request for ${$json.body.toolName} was approved. Please return it by ${$json.body.endDate}.`,\n  request_declined: `Hi ${$json.body.recipientName}, your request for ${$json.body.toolName} was declined.`,\n  request_cancelled: `Hi ${$json.body.recipientName}, the request for your ${$json.body.toolName} was cancelled.`,\n  loan_returned: `Hi ${$json.body.recipientName}, ${$json.body.toolName} is marked as returned. Thank you!`,\n})[$json.body.kind] }}",
+              "type": "string"
+            },
+            {
+              "id": "eventId",
+              "name": "eventId",
+              "value": "={{ $json.body.eventId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "65cd08a3-09f0-5b20-9d6b-3cde68433aaf",
+      "name": "Body: Confirm to Convex",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "raw",
+              "name": "raw",
+              "value": "={{ JSON.stringify({ eventId: $json.eventId, sentAt: Date.now() }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2c03d232-3885-5718-8225-7c8cf110ed13",
+      "name": "Sign: Confirm to Convex",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.raw }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopToConvex",
+          "name": "LendLoop: n8n to Convex"
+        }
+      }
+    },
+    {
+      "id": "d85eeb44-35f0-5989-88ad-ed9588d9fcaa",
+      "name": "Confirm to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/n8n/notifications/confirm",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "a174c1ba-6b34-578d-8189-b69f3fab2a0d",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Body: Confirm to Convex": {
+      "main": [
+        [
+          {
+            "node": "Sign: Confirm to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign: Confirm to Convex": {
+      "main": [
+        [
+          {
+            "node": "Confirm to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event from Convex": {
+      "main": [
+        [
+          {
+            "node": "Compute signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute signature": {
+      "main": [
+        [
+          {
+            "node": "Signed and recent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signed and recent?": {
+      "main": [
+        [
+          {
+            "node": "Notify (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify (mock)": {
+      "main": [
+        [
+          {
+            "node": "Body: Confirm to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm to Convex": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "errorWorkflow": "lendloopErrors"
+  },
+  "active": false,
+  "pinData": {}
+}

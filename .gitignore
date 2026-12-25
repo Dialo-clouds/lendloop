@@ -1,0 +1,10 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+.convex
+.clerk
+.n8n
+next-env.d.ts
+*.tsbuildinfo
