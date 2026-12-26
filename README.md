@@ -45,6 +45,10 @@ You need Node 22 or newer, a free Clerk account, and Docker for n8n. Convex can 
    ```
    npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-app.clerk.accounts.dev
    ```
+   Then, in Clerk under **Sessions > Customize session token**, add `given_name` next to the `aud` claim that the Convex integration put there. Without it, everyone is shown as "Neighbour":
+   ```json
+   { "aud": "convex", "given_name": "{{user.first_name}}" }
+   ```
 3. Make two different secrets with `openssl rand -hex 32` and set them in Convex:
    ```
    npx convex env set CONVEX_TO_N8N_SECRET <first secret>

@@ -10,7 +10,7 @@ export function PublicTools() {
     <section aria-labelledby="available">
       <h2 id="available" className="text-xl font-bold">Available now</h2>
       {tools === undefined && <p className="mt-4 text-soft">Loading tools…</p>}
-      {tools?.length === 0 && <p className="mt-4 text-soft">Nothing is available right now. Sign in to list the first tool.</p>}
+      {tools?.length === 0 && <p className="mt-4 text-soft">Nothing is available right now.</p>}
       {!!tools?.length && (
         <ul className="card mt-4 divide-y divide-line">
           {tools.map((tool, i) => (

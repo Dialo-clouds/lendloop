@@ -13,7 +13,7 @@ export function Header() {
           <UserButton />
         </Show>
         <Show when="signed-out">
-          <SignInButton mode="modal" forceRedirectUrl="/board"><button className="btn-quiet">Sign in</button></SignInButton>
+          <SignInButton mode="modal" forceRedirectUrl="/board" signUpForceRedirectUrl="/board"><button className="btn-quiet">Sign in</button></SignInButton>
         </Show>
       </div>
     </header>
